@@ -1,5 +1,7 @@
 import { join, dirname } from 'path';
+import { PassThrough } from 'stream';
 import { fileURLToPath } from 'url';
+import { constants } from 'zlib';
 import type { Agenda } from 'agenda';
 import type { Server, Plugin, Request, ResponseToolkit } from '@hapi/hapi';
 import { AgendashController } from '../AgendashController.js';
@@ -250,7 +252,6 @@ export function createHapiPlugin(agenda: Agenda): Plugin<AgendashHapiOptions> {
 					}
 
 					// Create a PassThrough stream for SSE
-					const { PassThrough } = require('stream');
 					const stream = new PassThrough();
 
 					// Send initial connection message
@@ -274,7 +275,12 @@ export function createHapiPlugin(agenda: Agenda): Plugin<AgendashHapiOptions> {
 						.header('X-Accel-Buffering', 'no');
 				},
 				options: {
-					auth: authConfig
+					auth: authConfig,
+					// Send each event at once instead of waiting for the compressor to fill its buffer
+					compression: {
+						gzip: { flush: constants.Z_SYNC_FLUSH },
+						deflate: { flush: constants.Z_SYNC_FLUSH }
+					}
 				}
 			});
 		}
